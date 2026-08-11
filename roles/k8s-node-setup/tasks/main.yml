@@ -239,6 +239,45 @@
     name: kubelet
     enabled: yes
 
+# ---------- Helm ----------
+- name: Check if Helm is already installed at the pinned version
+  command: helm version --short
+  register: helm_installed
+  changed_when: false
+  failed_when: false
+
+- name: Download Helm install script
+  become: yes
+  get_url:
+    url: https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3
+    dest: /tmp/get-helm-3.sh
+    mode: '0700'
+  when: helm_version not in (helm_installed.stdout | default(''))
+
+- name: Install Helm {{ helm_version }}
+  become: yes
+  command: /tmp/get-helm-3.sh --version {{ helm_version }}
+  environment:
+    DESIRED_VERSION: "{{ helm_version }}"
+  when: helm_version not in (helm_installed.stdout | default(''))
+
+# ---------- k9s ----------
+- name: Check if k9s is already installed at the pinned version
+  command: k9s version --short
+  register: k9s_installed
+  changed_when: false
+  failed_when: false
+
+- name: Download and install k9s {{ k9s_version }}
+  become: yes
+  unarchive:
+    src: "https://github.com/derailed/k9s/releases/download/{{ k9s_version }}/k9s_Linux_amd64.tar.gz"
+    dest: /usr/local/bin
+    remote_src: yes
+    include: k9s
+    mode: '0755'
+  when: k9s_version not in (k9s_installed.stdout | default(''))
+
 - name: Flush handlers before validation
   meta: flush_handlers
 
