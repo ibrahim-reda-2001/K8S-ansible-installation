@@ -99,11 +99,23 @@
     path: /etc/containerd
     state: directory
 
-- name: Generate containerd default config if not exists
+- name: Read current containerd config (if any)
+  become: yes
+  slurp:
+    src: /etc/containerd/config.toml
+  register: containerd_conf_raw
+  failed_when: false
+
+# The containerd.io package ships a stub config with disabled_plugins = ["cri"],
+# which makes kubeadm preflight fail with "unknown service runtime.v1.RuntimeService".
+- name: Generate containerd default config (CRI enabled)
   become: yes
   shell: containerd config default > /etc/containerd/config.toml
-  args:
-    creates: /etc/containerd/config.toml
+  when: >-
+    containerd_conf_raw.content is not defined
+    or 'io.containerd.grpc.v1.cri' not in (containerd_conf_raw.content | b64decode)
+    or ((containerd_conf_raw.content | b64decode) is search('^\s*disabled_plugins\s*=\s*\[[^]]*cri', multiline=True))
+  notify: Restart containerd
 
 - name: Set SystemdCgroup = true in containerd config
   become: yes
@@ -233,6 +245,11 @@
 # ---------- Validation ----------
 - name: Validate - containerd is active
   command: systemctl is-active containerd
+  changed_when: false
+
+- name: Validate - containerd CRI endpoint answers
+  become: yes
+  command: crictl --runtime-endpoint unix:///run/containerd/containerd.sock version
   changed_when: false
 
 - name: Validate - installed kubeadm version matches k8s_version
