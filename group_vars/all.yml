@@ -8,3 +8,8 @@ calico_version: "v3.30.2"
 cni_plugins_version: "v1.4.0"
 
 pod_network_cidr: "192.168.0.0/16"
+
+# Helm release version (used to build the get-helm-3 install script pin)
+helm_version: "v3.16.2"
+# k9s release version
+k9s_version: "v0.32.7"
